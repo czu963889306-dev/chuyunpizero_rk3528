@@ -1,5 +1,7 @@
 # ChuyunPi Zero · RK3528 V11 Linux BSP
 
+本工程由chatgpt astra6.3全程制作，如有问题请自行AI解决
+
 以 RK3528 DEMO4 DDR4 V11 为例，演示从设备树、驱动、内核到 U-Boot、Ubuntu RootFS 和分区镜像的开发流程。目标架构为 ARM64，内核基线为 `6.1.172-rk3528-69 #6`。
 
 **先区分两组产物。** [定版 boot](images/boot.61.img) 和 [模块包](images/modules61.tar.gz) 有原机验收记录。[U-Boot 和源码版无线模块](images/candidates/) 仅经过离线验证。脚本不写入实际分区，工程不提供整盘量产镜像。
