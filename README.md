@@ -31,4 +31,4 @@ make bsp OUT=output/first SETUP_USER=1
 | [U-Boot](bootloader/README.md) | `make uboot` |
 | [Ubuntu RootFS](rootfs/README.md) | `make rootfs SETUP_USER=1` |
 
-完整流程见[驱动开发示例](docs/driver-workflow.md)。U-Boot 和源码版无线模块已通过离线检查，仍需上板验证。
+完整流程见[驱动开发示例](docs/driver-workflow.md)。
