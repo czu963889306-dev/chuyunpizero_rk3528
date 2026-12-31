@@ -83,9 +83,3 @@ make rootfs MODULES_DIR="$KWORK/fix" OUT=output/custom SETUP_USER=1
 | [无线模块](images/candidates/wireless/)           | 从源码构建的三个候选模块。精确版本差异见[无线说明](drivers/wireless/README.md)。          |
 
 **上板前请核对分区布局并准备可恢复的备份。** 原机仅有一个 boot 分区，现有 initramfs 会核对根分区编号、起始扇区、分区名和 UUID。本工程未制作新的 DDR Loader、GPT、整盘镜像或自动刷写脚本。换板时先阅读 [U-Boot 说明](bootloader/README.md) 和 [RootFS 说明](rootfs/README.md)。
-
-## 开源与再分发
-
-各组件保留各自的许可条件，参见 [Linux](kernel/COPYING)、[U-Boot](bootloader/u-boot/Licenses/)、[rkbin](bootloader/rkbin/LICENSE) 和 [Mali](prebuilt/mali/END_USER_LICENCE_AGREEMENT.txt)。Ubuntu 软件包版本与来源见 [packages.lock](rootfs/packages.lock)。
-
-定版 Wi-Fi 二进制模块与仓库中的源码未确认一一对应。再分发时需核对对应源码和许可证要求，并分别确认无线固件、校准数据、图形库及启动 Logo 的使用范围。源码版无线驱动、U-Boot 和自建 RootFS 仍需在目标板上验证。
