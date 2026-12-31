@@ -2,7 +2,7 @@
 
 ## ChuyunPi Zero · RK3528 V11 Linux BSP
 
-本工程面向 RK3528 V11 开发板，提供 U-Boot、Linux 6.1.172、设备树、Wi-Fi 和蓝牙驱动、RootFS 及分区镜像构建工具。
+本工程面向 chuyunpizero，提供 U-Boot、Linux 6.1.172、设备树、Wi-Fi 和蓝牙驱动、RootFS 及分区镜像构建工具。
 
 **启动镜像已完成 H.264 硬件编解码、RGA 2D 图像加速和 Mali-450 GPU 驱动适配，并通过实板测试。** 应用使用这些功能时，还需将 [MPP、RGA](prebuilt/media/) 和 [Mali](prebuilt/mali/) 用户态库部署到目标系统。默认构建的基础 RootFS 不含这些库。
 
