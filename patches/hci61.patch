@@ -1,0 +1,31 @@
+--- a/tty-sdio/hci.c
++++ b/tty-sdio/hci.c
+@@ -284,7 +284,7 @@
+ 
+ 	if (wcn_get_chip_model() != WCN_CHIP_MARLIN3E)
+ 		return -ENODEV;
+-	hci_set_quirk(hdev, HCI_QUIRK_BROKEN_PARK_LINK_POLICY);
++	set_bit(HCI_QUIRK_BROKEN_PARK_LINK_POLICY, &hdev->quirks);
+ 
+ 	pskey = kmalloc(SPRD_PSKEY_LEN, GFP_KERNEL);
+ 	rf = kmalloc(SPRD_RF_PARA_LEN, GFP_KERNEL);
+@@ -572,7 +572,7 @@
+ 	hdev->setup = sprd_hci_setup;
+ 	hdev->send = sprd_hci_send;
+ 	/* close() powers down CP2; vendor state must be restored on every open. */
+-	hci_set_quirk(hdev, HCI_QUIRK_NON_PERSISTENT_SETUP);
++	set_bit(HCI_QUIRK_NON_PERSISTENT_SETUP, &hdev->quirks);
+ 	sh->hdev = hdev;
+ 
+ 	spin_lock_irqsave(&sprd_hci_lock, flags);
+--- a/tty-sdio/woble.c
++++ b/tty-sdio/woble.c
+@@ -27,7 +27,7 @@
+ #define MAX_WAKE_DEVICE_MAX_NUM 36
+ #define CONFIG_FILE_PATH "/data/misc/bluedroid/bt_config.conf"
+ 
+-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
++MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+ 
+ static struct hci_cmd_t hci_cmd;
+ uint8_t device_count_db;

@@ -1,0 +1,21 @@
+[Unit]
+Description=Set the RK3528 Wi-Fi SDIO clock before loading sprdwl_ng
+DefaultDependencies=no
+Wants=sys-kernel-debug.mount
+After=sys-kernel-debug.mount systemd-remount-fs.service
+Before=systemd-modules-load.service shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=!/sys/module/sprdwl_ng
+ConditionPathExists=/sys/class/mmc_host/mmc0/mmc0:8800/type
+ConditionPathExists=/usr/local/sbin/leap-wifi-sdio
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -u /usr/local/sbin/leap-wifi-sdio-early
+# cfg80211 is compiled in and first looks for the database before rootfs is available.
+ExecStartPost=-/usr/sbin/iw reg reload
+RemainAfterExit=yes
+TimeoutStartSec=10
+
+[Install]
+WantedBy=systemd-modules-load.service

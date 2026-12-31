@@ -1,0 +1,5 @@
+/output/
+__pycache__/
+*.pyc
+/rootfs/local-root.hash
+/images/candidates/rootfs/rootfs.img

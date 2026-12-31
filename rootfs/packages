@@ -1,0 +1,1 @@
+systemd-sysv udev kmod iproute2 wpasupplicant iw network-manager bluez usbutils alsa-utils sudo ca-certificates iputils-ping procps less vim-tiny e2fsprogs ethtool

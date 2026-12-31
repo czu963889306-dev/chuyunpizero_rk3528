@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+v=6.1.172-rk3528-69
+test -f obj/arch/arm64/boot/Image && test -f obj/Module.symvers
+test "$(cat obj/include/config/kernel.release)" = "$v"
+if [ linux6/net/bluetooth/hci_sync.c -nt obj/net/bluetooth/hci_sync.o ]; then
+  nice -n 3 ./km Image modules >relink.log 2>&1
+fi
+strings obj/net/bluetooth/hci_sync.o |grep 'Controller rejected default link policy' > bt-check.log
+case "${WIRELESS:-stock}" in
+  stock) ./build-bt KBUILD_EXTRA_SYMBOLS="$PWD/uwe.symvers" modules >btmod.log 2>&1 ;;
+  source) ./build-wireless >wireless.log 2>&1 ;;
+  *) echo "WIRELESS must be stock or source" >&2; exit 1 ;;
+esac
+mkdir -p stagefix
+./km modules_install INSTALL_MOD_PATH="$PWD/stagefix" INSTALL_MOD_STRIP=1 >install.log 2>&1
+p=stagefix/lib/modules/$v
+for link in build source; do if [ -L "$p/$link" ]; then unlink "$p/$link"; fi; done
+mkdir -p "$p/extra"
+if [[ "${WIRELESS:-stock}" == source ]]; then
+  cp unisocwcn/uwe5622_bsp_sdio.ko unisocwifi/sprdwl_ng.ko "$p/extra/"
+else
+  cp "lib/modules/$v/extra/"{uwe5622_bsp_sdio,sprdwl_ng}.ko "$p/extra/"
+fi
+cp bt61/sprdbt_tty.ko "$p/extra/"
+depmod -b "$PWD/stagefix" -e -F obj/System.map "$v" >depmod.log 2>&1
+cat depmod.log
+test ! -s depmod.log
+for f in "$p"/extra/*.ko; do
+  test "$(modinfo -F vermagic "$f" |awk '{print $1}')" = "$v"
+  comm -23 <(nm -u "$f"|awk '$1=="U" {print $2}'|sort -u) <( { cut -f2 obj/Module.symvers; nm -g --defined-only "$p"/extra/*.ko | awk 'NF==3 {print $3}'; } | sort -u) > "$f.missing"
+  if [ -s "$f.missing" ]; then cat "$f.missing"; exit 1; fi
+  rm "$f.missing"
+done
+mkdir -p stagefix/boot
+cp obj/.config stagefix/boot/config-$v
+tar czf fix/modules61.tar.gz -C stagefix lib/modules/$v boot/config-$v
+./build-dtb
+python3 pack-fix.py
+cd fix
+sha256sum boot.61.img modules61.tar.gz > candidate.sha256
+sha256sum -c candidate.sha256

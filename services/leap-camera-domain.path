@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the board ROS domain for camera bridge changes
+
+[Path]
+PathChanged=/etc/default/chuyun-ros-domain
+Unit=leap-camera-domain.service
+
+[Install]
+WantedBy=multi-user.target

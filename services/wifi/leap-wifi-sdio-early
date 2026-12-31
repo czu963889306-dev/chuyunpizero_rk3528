@@ -1,0 +1,26 @@
+#!/usr/bin/python3
+"""Start the UWE host at 50 MHz before the WLAN module performs its probe."""
+from pathlib import Path
+import os
+import runpy
+import sys
+
+def main():
+    if os.uname().release != '4.19.232-ab401732007':
+        return 0
+    helpers = runpy.run_path('/usr/local/sbin/leap-wifi-sdio')
+    bus = helpers['DEBUG'] / 'mmc0'
+    host = helpers['HOSTS'] / bus.name
+    if not helpers['matches'](bus) or (host / 'mmc0:8800/type').read_text().strip() != 'SDIO':
+        raise RuntimeError('Unexpected controller or device')
+    if Path('/sys/module/sprdwl_ng').exists() or helpers['FALLBACK'].exists():
+        return 0
+    limit = int.from_bytes((host / 'device/of_node/max-frequency').read_bytes(), 'big')
+    if limit != helpers['STOCK'] or not all(helpers['get'](bus, k) in
+            (limit, helpers['TARGET']) for k in ('max_clock', 'clock')):
+        print('Unexpected boot clocks, leaving the bus unchanged')
+        return 0
+    return 0 if helpers['apply_limit'](bus) else 1
+
+if __name__ == '__main__':
+    sys.exit(main())

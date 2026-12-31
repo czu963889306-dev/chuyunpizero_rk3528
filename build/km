@@ -1,0 +1,2 @@
+#!/bin/bash
+exec make -C "$PWD/linux6" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O="$PWD/obj" -j"${JOBS:-8}" "$@"

@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+#include "rk3528-demo4-ddr4-v10.dtsi"
+#include "rk3528-linux.dtsi"
+
+/ {
+    model = "Rockchip RK3528 DEMO4 DDR4 V11 Board";
+    compatible = "rockchip,rk3528-demo4-ddr4-v11", "rockchip,rk3528";
+    chosen {
+        bootargs = "earlycon=uart8250,mmio32,0xff9f0000 console=tty0 loglevel=4 panic=15 module_blacklist=bcmdhd";
+    };
+    fiq-debugger { rockchip,baudrate = <115200>; };
+    aliases { mmc0 = &sdio1; mmc1 = &sdhci; };
+    sprd-wlan { compatible = "sprd,unisoc-wifi"; status = "okay"; };
+    uwe-bsp {
+        compatible = "unisoc,uwe_bsp";
+        sdhci-name = <&sdio1>;
+        bt-reg-on = <&gpio3 RK_PC2 GPIO_ACTIVE_HIGH>;
+        sdio-ext-int-gpio = <&gpio3 RK_PB3 GPIO_ACTIVE_HIGH>;
+        unisoc,btwf-file-name = "/lib/firmware/uwe5622/wcnmodem.bin";
+        bt-wake-host;
+        bt-wake-host-gpio = <&gpio3 RK_PC1 GPIO_ACTIVE_HIGH>;
+        data-irq;
+        blksz-512;
+        keep-power-on;
+        status = "okay";
+    };
+    sprd-mtty {
+        compatible = "sprd,mtty";
+        sprd,name = "ttyBT";
+        status = "okay";
+    };
+    spdif-sound { status = "disabled"; };
+    es7202-sound {
+        compatible = "simple-audio-card";
+        simple-audio-card,name = "rockchip,pdm-mic-array";
+        simple-audio-card,cpu { sound-dai = <&pdm>; };
+        simple-audio-card,codec { sound-dai = <&es7202>; };
+    };
+};
+&leds {
+    /delete-node/ ir;
+    net-red { gpios = <&gpio4 RK_PB7 GPIO_ACTIVE_HIGH>; };
+    pwr-red { gpios = <&gpio1 RK_PC2 GPIO_ACTIVE_HIGH>; };
+};
+&gpio4 {
+    usb-hub-reset-hog {
+        gpio-hog;
+        gpios = <RK_PB5 GPIO_ACTIVE_HIGH>;
+        output-high;
+        line-name = "usb-hub-reset";
+    };
+};
+&adc_keys {
+    /delete-node/ vol-up-key;
+    reset-key { label = "reset"; linux,code = <0x1f5>; press-threshold-microvolt = <1750>; };
+};
+&wireless_wlan { wifi_chip_type = "sprdwl"; status = "disabled"; };
+&wireless_bluetooth { /delete-property/ BT,reset_gpio; status = "disabled"; };
+&sdio_pwrseq { post-power-on-delay-ms = <100>; };
+&sdio1 { max-frequency = <50000000>; };
+&sdmmc { status = "disabled"; };
+&combphy_pu { status = "okay"; };
+&usbdrd_dwc3 {
+    dr_mode = "host";
+    /delete-property/ maximum-speed;
+    /delete-property/ extcon;
+    /delete-property/ snps,dis_u2_susphy_quirk;
+    /delete-property/ snps,usb2-lpm-disable;
+    phys = <&u2phy_otg>, <&combphy_pu PHY_TYPE_USB3>;
+    phy-names = "usb2-phy", "usb3-phy";
+};
+&acodec { pa-ctl-gpios = <&gpio4 RK_PC3 GPIO_ACTIVE_HIGH>; };
+&pinctrl {
+    audio {
+        hp_det: hp-det { rockchip,pins = <4 RK_PA3 RK_FUNC_GPIO &pcfg_pull_up>; };
+        spk_pa_en: spk-pa-en { rockchip,pins = <4 RK_PA2 RK_FUNC_GPIO &pcfg_output_high>; };
+    };
+};
+&acodec { pinctrl-names = "default"; pinctrl-0 = <&spk_pa_en>; };
+&acodec_sound {
+    /delete-property/ simple-audio-card,name;
+    /delete-property/ simple-audio-card,mclk-fs;
+    /delete-property/ simple-audio-card,format;
+    compatible = "rockchip,multicodecs-card";
+    rockchip,card-name = "rk3528-acodec";
+    hp-det-gpio = <&gpio4 RK_PA3 GPIO_ACTIVE_LOW>;
+    io-channels = <&saradc 2>;
+    io-channel-names = "adc-detect";
+    keyup-threshold-microvolt = <1800000>;
+    poll-interval = <100>;
+    rockchip,format = "i2s";
+    rockchip,mclk-fs = <256>;
+    rockchip,cpu = <&sai2>;
+    rockchip,codec = <&acodec>;
+    pinctrl-names = "default";
+    pinctrl-0 = <&hp_det>;
+    /delete-node/ simple-audio-card,cpu;
+    /delete-node/ simple-audio-card,codec;
+    play-pause-key { label = "playpause"; linux,code = <164>; press-threshold-microvolt = <2000>; };
+};
+&bt_sco { status = "okay"; };
+&bt_sound { status = "okay"; };
+&sai0 { status = "okay"; };
+&spdif_8ch { status = "okay"; };
+&spdif_out { status = "okay"; };
+&i2c2 {
+    pinctrl-names = "default";
+    pinctrl-0 = <&i2c2m1_xfer>;
+    status = "okay";
+    es7202: es7202@30 {
+        #sound-dai-cells = <0>;
+        compatible = "ES7202_PDM_ADC_1";
+        reg = <0x30>;
+        status = "okay";
+    };
+};
+&pdm {
+    pinctrl-names = "default";
+    pinctrl-0 = <&pdm_clk1 &pdm_sdi2>;
+    rockchip,path-map = <2 1 0 3>;
+    status = "okay";
+};
+&dmc { status = "disabled"; };
+&tve { status = "disabled"; };
+&tve_in_vp1 { status = "disabled"; };
+&route_tve { status = "disabled"; };
+
+/* The GPU and GPU bus share the original board logic rail. */
+&gpu_bus { pvtm-supply = <&vdd_logic>; };
+
+/* Soldered 8-bit eMMC. Wi-Fi is on the separate sdio1 controller. */
+&sdhci {
+    no-sd;
+    no-sdio;
+};
+
+/* The RK3528 internal codec exposes its two line outputs as one playback DAI. */
+&acodec_sound {
+    rockchip,audio-routing = "Line Out Jack", "HiFi Playback";
+};

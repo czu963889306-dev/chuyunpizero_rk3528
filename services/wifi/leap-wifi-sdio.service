@@ -1,0 +1,15 @@
+[Unit]
+Description=Set the UWE Wi-Fi SDIO bus to 50 MHz and guard gateway connectivity
+Wants=sys-kernel-debug.mount
+After=sys-kernel-debug.mount NetworkManager.service network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /usr/local/sbin/leap-wifi-sdio
+Restart=on-failure
+RestartSec=15s
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

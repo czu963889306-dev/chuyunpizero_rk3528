@@ -1,0 +1,140 @@
+#!/usr/bin/python3
+"""Limit the RK3528 UWE SDIO bus at runtime. Never write to the boot DTB."""
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+HOSTS = Path('/sys/class/mmc_host')
+DEBUG = Path('/sys/kernel/debug')
+WIFI = Path('/sys/class/net/wlan0')
+FALLBACK = Path('/run/leap-wifi-sdio.fallback')
+CONTROLLER = 'ffc20000.mmc'
+TARGET, STOCK = 50_000_000, 200_000_000
+
+
+def matches(bus):
+    host = HOSTS / bus.name
+    return (host / 'device').resolve().name == CONTROLLER
+
+
+def find_wifi():
+    for host in HOSTS.glob('mmc[0-9]*'):
+        bus = DEBUG / host.name
+        if not matches(bus) or not (bus / 'max_clock').exists():
+            continue
+        dt_max = (host / 'device/of_node/max-frequency').read_bytes()
+        if int.from_bytes(dt_max, 'big') != STOCK:
+            continue
+        for card in host.glob(host.name + ':*'):
+            if (card / 'type').read_text().strip() != 'SDIO':
+                continue
+            for function in card.glob(card.name + ':*'):
+                if (function / 'driver').resolve().name == 'sdiohal':
+                    return bus
+    return None
+
+
+def get(bus, key):
+    return int((bus / key).read_text())
+
+
+def actual(bus):
+    result = re.search(r'actual clock:\s*(\d+)', (bus / 'ios').read_text())
+    return int(result[1]) if result else 0
+
+
+def set_clock(bus, hz):
+    for key in ('max_clock', 'clock'):
+        if not matches(bus):
+            raise RuntimeError('Wi-Fi controller no longer matches')
+        if get(bus, key) != hz:
+            (bus / key).write_text(str(hz) + '\n')
+        if get(bus, key) != hz:
+            raise RuntimeError('Read-back failed for ' + key)
+    rate = actual(bus)
+    print(bus.name, 'limit and request', hz, 'Hz, measured', rate, 'Hz')
+    if not (0 < rate <= hz):
+        raise RuntimeError('Unexpected physical bus clock')
+
+
+def recover(bus, reason):
+    # Leave the original speed in place until a fresh boot, even after a restart.
+    print('Restoring 200 MHz:', reason)
+    FALLBACK.write_text(reason + '\n')
+    set_clock(bus, STOCK)
+
+
+def apply_limit(bus):
+    try:
+        set_clock(bus, TARGET)
+        return True
+    except (OSError, ValueError, RuntimeError) as exc:
+        recover(bus, 'failed to set 50 MHz: ' + str(exc))
+        return False
+
+
+def gateway_ok():
+    try:
+        routes = subprocess.check_output(
+            ['/usr/sbin/ip', '-4', 'route', 'show', 'default', 'dev', 'wlan0'],
+            text=True, timeout=3)
+        match = re.search(r'^default via ([0-9.]+)\b', routes, re.M)
+        if not match:
+            return False
+        return subprocess.run(
+            ['/usr/bin/ping', '-n', '-I', 'wlan0', '-W', '2', '-c', '1', match[1]],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=4).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def main():
+    bus = None
+    for _ in range(90):
+        bus = find_wifi()
+        if bus and WIFI.exists() and get(bus, 'clock') in (STOCK, TARGET):
+            break
+        time.sleep(2)
+    else:
+        print('UWE SDIO bus not ready or unsupported configuration, no changes')
+        return 1
+    if get(bus, 'max_clock') not in (STOCK, TARGET):
+        print('Unexpected board default, no changes')
+        return 0
+    if FALLBACK.exists() or sys.argv[1:] == ['--restore']:
+        recover(bus, 'manual restore or earlier fallback this boot')
+        return 0
+    if not apply_limit(bus):
+        return 0
+
+    misses = 0
+    online = False
+    grace = time.monotonic() + 60
+    while True:
+        if gateway_ok():
+            if not online:
+                print('wlan0 gateway reachable, 15-second checks active')
+            online = True
+            misses = 0
+        elif online or time.monotonic() >= grace:
+            misses += 1
+            print('wlan0 missed gateway checks:', misses)
+            if misses >= 4:
+                recover(bus, 'four consecutive gateway checks failed')
+                return 0
+        time.sleep(15)
+        # The driver may reset the host on a radio restart.
+        if FALLBACK.exists():
+            return 0
+        if find_wifi() == bus:
+            speeds = (get(bus, 'max_clock'), get(bus, 'clock'))
+            if STOCK in speeds and all(n in (STOCK, TARGET) for n in speeds):
+                if not apply_limit(bus):
+                    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

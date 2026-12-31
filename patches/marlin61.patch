@@ -1,0 +1,49 @@
+--- a/include/net/bluetooth/hci.h
++++ b/include/net/bluetooth/hci.h
+@@ -318,6 +318,8 @@
+ 	 * to support it.
+ 	 */
+ 	HCI_QUIRK_BROKEN_SET_RPA_TIMEOUT,
++	/* Marlin3E rejects Park in the default link policy. */
++	HCI_QUIRK_BROKEN_PARK_LINK_POLICY,
+ };
+ 
+ /* HCI device flags */
+--- a/net/bluetooth/hci_sync.c
++++ b/net/bluetooth/hci_sync.c
+@@ -4162,6 +4162,7 @@
+ {
+ 	struct hci_cp_write_def_link_policy cp;
+ 	u16 link_policy = 0;
++	int err;
+ 
+ 	if (!(hdev->commands[5] & 0x10))
+ 		return 0;
+@@ -4174,13 +4175,24 @@
+ 		link_policy |= HCI_LP_HOLD;
+ 	if (lmp_sniff_capable(hdev))
+ 		link_policy |= HCI_LP_SNIFF;
+-	if (lmp_park_capable(hdev))
++	if (lmp_park_capable(hdev) &&
++	    !test_bit(HCI_QUIRK_BROKEN_PARK_LINK_POLICY, &hdev->quirks))
+ 		link_policy |= HCI_LP_PARK;
+ 
+ 	cp.policy = cpu_to_le16(link_policy);
+ 
+-	return __hci_cmd_sync_status(hdev, HCI_OP_WRITE_DEF_LINK_POLICY,
+-				     sizeof(cp), &cp, HCI_CMD_TIMEOUT);
++	err = __hci_cmd_sync_status(hdev, HCI_OP_WRITE_DEF_LINK_POLICY,
++				    sizeof(cp), &cp, HCI_CMD_TIMEOUT);
++	/* Marlin3E may reject even the policy without Park. Keep the
++	 * controller default when the firmware rejects this command.
++	 */
++	if (err == -EINVAL &&
++	    test_bit(HCI_QUIRK_BROKEN_PARK_LINK_POLICY, &hdev->quirks)) {
++		bt_dev_warn(hdev, "Controller rejected default link policy, keeping firmware default");
++		return 0;
++	}
++
++	return err;
+ }
+ 
+ static int hci_read_page_scan_activity_sync(struct hci_dev *hdev)

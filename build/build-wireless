@@ -1,0 +1,21 @@
+#!/bin/bash
+# Run in the work tree produced by prepare.sh after modules_prepare and symvers.
+set -euo pipefail
+release=$(cat obj/include/config/kernel.release)
+[[ "$release" == 6.1.172-rk3528-69 && -s obj/Module.symvers ]]
+fw=/lib/firmware/uwe5622/
+# Use the Rockchip SDIO and DT code path, with the V11 module/firmware names.
+./km M="$PWD/unisocwcn" CONFIG_RK_WIFI_DEVICE_UWE5621DS=y \
+    BSP_CHIP_ID=uwe5622 UNISOC_FW_PATH_CONFIG="$fw" modules
+symbols=$PWD/unisocwcn/Module.symvers
+test -s "$symbols"
+./km M="$PWD/unisocwifi" CONFIG_WLAN_UWE5621DS=m \
+    UNISOC_WIFI_CUS_CONFIG="$fw" KBUILD_EXTRA_SYMBOLS="$symbols" modules
+./build-bt KBUILD_EXTRA_SYMBOLS="$symbols" modules
+for ko in unisocwcn/uwe5622_bsp_sdio.ko unisocwifi/sprdwl_ng.ko bt61/sprdbt_tty.ko; do
+    [[ $(modinfo -F vermagic "$ko") == "$release "* ]]
+    [[ $(modinfo -F name "$ko") == "$(basename "$ko" .ko)" ]]
+    if [[ "$ko" != unisocwcn/* ]]; then
+        [[ $(modinfo -F depends "$ko") == uwe5622_bsp_sdio ]]
+    fi
+done

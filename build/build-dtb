@@ -1,0 +1,6 @@
+#!/bin/bash
+set -e
+d=linux6/arch/arm64/boot/dts/rockchip
+gcc -E -nostdinc -Ilinux6/scripts/dtc/include-prefixes -I$d -undef -D__DTS__ -x assembler-with-cpp -o v11.pp rk3528-v11.dts
+obj/scripts/dtc/dtc -o v11.dtb -b 0 -i$d -ilinux6/scripts/dtc/include-prefixes -Wno-interrupt_provider -@ -Wno-unit_address_vs_reg -Wno-avoid_unnecessary_addr_size -Wno-alias_paths -Wno-graph_child_address -Wno-simple_bus_reg -Wno-unique_unit_address v11.pp
+dtc -q -I dtb -O dts v11.dtb > v11.dts
